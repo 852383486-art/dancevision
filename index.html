@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DanceVision · 舞蹈动作识别</title>
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#12161d; --panel-2:#0e1218; --line:#232a35;
+    --text:#eef2f6; --muted:#8b97a7; --lime:#d4ff3f; --red:#f87171;
+    --radius:14px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{background:var(--bg)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(212,255,63,.07), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgba(34,211,238,.06), transparent 60%),
+      var(--bg);
+    color:var(--text); min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:940px;margin:0 auto;padding:34px 22px 80px}
+
+  header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .mark{width:44px;height:44px;border-radius:12px;background:var(--lime);display:grid;place-items:center;flex-shrink:0}
+  .mark svg{width:26px;height:26px}
+  .brand h1{font-size:21px;font-weight:800;letter-spacing:.2px}
+  .brand p{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .tabs{margin-left:auto;display:flex;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;padding:4px}
+  .tab{border:none;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;padding:8px 16px;border-radius:8px;cursor:pointer;transition:.15s;font-family:inherit}
+  .tab.active{background:var(--lime);color:#0a0c10}
+  .sub{color:var(--muted);font-size:13.5px;margin:14px 0 24px;max-width:600px;line-height:1.65}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .panel + .panel{margin-top:16px}
+
+  .drop{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border:1.5px dashed #2e3746;border-radius:12px;padding:44px 18px;cursor:pointer;
+    transition:.18s;text-align:center;background:var(--panel-2);
+  }
+  .drop:hover{border-color:var(--lime);background:#141923}
+  .drop.ok{border-color:var(--lime);border-style:solid;background:#161d18}
+  .drop .ic{width:52px;height:52px;border-radius:50%;background:#1a2029;display:grid;place-items:center;margin-bottom:14px}
+  .drop .ic svg{width:24px;height:24px;stroke:var(--lime)}
+  .drop b{font-size:15.5px;font-weight:700;margin-bottom:5px}
+  .drop span{font-size:12.5px;color:var(--muted)}
+  .drop input{display:none}
+
+  .btn{
+    width:100%;margin-top:16px;padding:14px;border:none;border-radius:11px;
+    background:var(--lime);color:#0a0c10;font-size:15.5px;font-weight:800;
+    cursor:pointer;transition:.18s;letter-spacing:.3px;font-family:inherit;
+  }
+  .btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 22px rgba(212,255,63,.18)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  #prog{display:none;margin-top:18px}
+  .bar-outer{height:6px;background:#1b212b;border-radius:99px;overflow:hidden}
+  .bar-in{height:100%;width:0%;background:var(--lime);border-radius:99px;transition:width .35s}
+  #progMsg{font-size:12.5px;color:var(--muted);margin-top:9px}
+
+  .err{display:none;margin-top:14px;padding:11px 14px;border-radius:10px;
+    background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.25);color:#fca5a5;font-size:13.5px}
+
+  #result{display:none;margin-top:16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  .stat{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px}
+  .stat .num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .stat .num small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+  .stat .lab{font-size:12px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat.hl .num{color:var(--lime)}
+
+  .sec{display:flex;align-items:center;gap:10px;margin:26px 0 12px;font-size:14px;font-weight:700}
+  .sec::before{content:"";width:3px;height:15px;border-radius:2px;background:var(--lime)}
+  .sec span{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:auto}
+
+  .stageWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line)}
+  #resVideo{width:100%;display:block}
+  #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .labelChip{
+    position:absolute;left:14px;top:14px;background:rgba(10,12,16,.78);
+    border:1px solid rgba(212,255,63,.45);color:var(--lime);
+    font-size:19px;font-weight:800;padding:9px 17px;border-radius:10px;
+  }
+
+  #timeline{width:100%;height:96px;display:block}
+
+  .segList{border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:250px;overflow-y:auto;background:var(--panel-2)}
+  .seg{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #1b212b;font-size:13.5px}
+  .seg:last-child{border-bottom:none}
+  .seg .dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+  .seg .t{color:var(--muted);width:128px;flex-shrink:0;font-variant-numeric:tabular-nums;font-size:12.5px}
+  .seg .l{font-weight:600}
+
+  /* 实时 */
+  .liveStage{position:relative;background:#000;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:4/3}
+  #cam{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);display:block}
+  #liveOverlay{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none}
+  .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;background:rgba(10,12,16,.55)}
+  .idle b{color:var(--text);display:block;font-size:16px;margin-bottom:4px}
+  .bar{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .btn.sm{width:auto;margin:0;padding:12px 26px;font-size:14.5px}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:600}
+  .btn.ghost:hover:not(:disabled){box-shadow:none;border-color:#3a4556}
+  .metrics{display:flex;gap:18px;margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .metrics b{color:var(--text);font-weight:700}
+  .history{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px}
+  .chip.now{border-color:rgba(212,255,63,.5);color:var(--lime)}
+  .hint{margin-top:14px;font-size:12.5px;color:var(--muted);line-height:1.7}
+
+  @media (max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .wrap{padding:22px 14px 60px}
+    .tabs{margin-left:0;margin-top:10px;width:100%}
+    header{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="4.5" r="2"/>
+        <path d="M12 7v5l-3.5 4M12 12l3.5 3 1.5 5M8.5 16 6 20"/>
+      </svg>
+    </div>
+    <div class="brand">
+      <h1>DanceVision</h1>
+      <p>舞蹈动作识别 · 浏览器端</p>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tabUpload">上传识别</button>
+      <button class="tab" id="tabLive">实时识别</button>
+    </div>
+  </header>
+
+  <!-- ============ 上传识别 ============ -->
+  <div id="viewUpload">
+    <p class="sub">上传一段舞蹈视频，逐帧识别身体姿态与动作类别，自动生成标注视频、动作时间轴与片段明细。全部在本机浏览器中处理，视频不会上传到任何服务器。</p>
+
+    <div class="panel">
+      <label class="drop" id="drop">
+        <div class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3"/>
+            <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <b>点击选择或拖入舞蹈视频</b>
+        <span>支持 mp4 / mov / avi，建议全身入镜、画面稳定</span>
+        <input type="file" id="video" accept="video/*">
+      </label>
+      <button class="btn" id="goBtn">开始识别</button>
+      <div class="err" id="err"></div>
+      <div id="prog">
+        <div class="bar-outer"><div class="bar-in" id="barIn"></div></div>
+        <div id="progMsg">准备中…</div>
+      </div>
+    </div>
+
+    <div id="result">
+      <div class="stats" id="stats"></div>
+
+      <div class="sec">标注视频 <span>画面顶部实时显示识别结果</span></div>
+      <div class="stageWrap">
+        <video id="resVideo" controls></video>
+        <canvas id="overlay"></canvas>
+        <div class="labelChip" id="resLabel" style="display:none"></div>
+      </div>
+
+      <div class="sec">动作时间轴 <span>彩色区块＝连续的动作片段</span></div>
+      <div class="panel" style="padding:14px"><canvas id="timeline"></canvas></div>
+
+      <div class="sec">动作片段明细 <span id="segCount"></span></div>
+      <div class="segList" id="segList"></div>
+    </div>
+  </div>
+
+  <!-- ============ 实时识别 ============ -->
+  <div id="viewLive" style="display:none">
+    <p class="sub">用摄像头实时识别动作，画面叠加骨架。所有计算在本机浏览器完成，不联网。</p>
+
+    <div class="liveStage">
+      <video id="cam" autoplay playsinline muted></video>
+      <canvas id="liveOverlay"></canvas>
+      <div class="labelChip" id="liveLabel" style="display:none">等待画面…</div>
+      <div class="idle" id="idle">
+        <div><b>点击下方按钮开启摄像头</b>站到画面中央，保持全身入镜效果最好</div>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button class="btn sm" id="startBtn">开启实时识别</button>
+      <button class="btn sm ghost" id="stopBtn" disabled>停止</button>
+      <div class="metrics">
+        <span>帧率 <b id="mFps">--</b></span>
+        <span>识别 <b id="mRate">--</b> /秒</span>
+      </div>
+    </div>
+    <div class="err" id="liveErr"></div>
+
+    <div class="sec">最近识别记录</div>
+    <div class="history" id="history"><span class="chip">暂无记录</span></div>
+
+    <div class="hint">说明：浏览器端推理约每秒 5–15 次（视电脑性能），骨架为实时姿态关键点。动作幅度明显时识别更稳定。</div>
+  </div>
+</div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
